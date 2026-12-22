@@ -1,0 +1,64 @@
+name: virazh
+x-env: &env
+  PGHOST: db
+  PGPORT: "5432"
+  PGDATABASE: virazh
+  APP_PASSWORD: ${APP_PASSWORD:?Run python scripts/make_env.py}
+x-admin: &admin
+  <<: *env
+  ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run python scripts/make_env.py}
+  DB_ADMIN: postgres
+x-service: &base
+  image: virazh:local
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_DB: virazh
+      POSTGRES_PASSWORD: ${ADMIN_PASSWORD:?Run python scripts/make_env.py}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --encoding=UTF8"
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U postgres -d virazh"]
+      interval: 3s
+      timeout: 4s
+      retries: 30
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+  migrate:
+    <<: *base
+    build: .
+    environment:
+      <<: *admin
+      SEED_DEMO: ${SEED_DEMO:-1}
+      SEED_ANCHOR: ${SEED_ANCHOR:-}
+    command: ["python","-m","scripts.setup_db"]
+  web:
+    <<: *base
+    pull_policy: never
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment: *env
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+  tools:
+    <<: *base
+    pull_policy: never
+    profiles: ["tools"]
+    user: "${TOOLS_USER:-10001:10001}"
+    environment: *admin
+    command: ["python", "-m", "unittest", "discover", "-s", "tests", "-v"]
+    volumes:
+      - ./results:/srv/results
+volumes:
+  pgdata:

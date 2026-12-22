@@ -1,0 +1,6 @@
+full_name,phone,email,enabled
+Иван Круглов,+70007000001,kruglov@example.org,true
+Анна Лесина,+70007000002,,true
+Ошибка,123,abc,true
+Повтор номера,+70007000001,,true
+Вадим Панов,+70007000003,panov@example.org,false
