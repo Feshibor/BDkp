@@ -17,6 +17,8 @@ x-service: &base
 services:
   db:
     image: postgres:16-bookworm
+    ports:
+      - "127.0.0.1:5433:5432"
     environment:
       POSTGRES_DB: virazh
       POSTGRES_PASSWORD: ${ADMIN_PASSWORD:?Run python scripts/make_env.py}
